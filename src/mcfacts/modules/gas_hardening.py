@@ -299,6 +299,8 @@ def gas_hardening_variable_stalling(mass_1, mass_2, bin_sep, bin_orb_a, disk_sou
         calc_bin_sep = baruteau_drag(mass_1[flag_not_merging], mass_2[flag_not_merging], bin_sep[flag_not_merging], smbh_mass, timestep_duration_yr)
     elif gas_hardening_prescription == "stahler":
         calc_bin_sep = stahler_drag(mass_1[flag_not_merging], mass_2[flag_not_merging], bin_sep[flag_not_merging], bin_orb_a[flag_not_merging], disk_sound_speed, disk_density, timestep_duration_yr, smbh_mass, r_g_in_meters)
+    elif gas_hardening_prescription == "analytical":
+        calc_bin_sep = analytical_drag(mass_1[flag_not_merging], mass_2[flag_not_merging], bin_sep[flag_not_merging], bin_orb_a[flag_not_merging], flag_merging[flag_not_merging], disk_sound_speed, disk_density, timestep_duration_yr, smbh_mass)
     else:
         assert False, "Incorrect gas hardening prescription specified... Available values: (baruteau, stahler)"
 
