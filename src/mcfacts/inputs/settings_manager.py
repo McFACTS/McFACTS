@@ -145,7 +145,7 @@ DEFAULT_SETTINGS: list[SettingsProperty | StaticSettingsProperty] = [
         SettingsProperty("disk_alpha_viscosity", "disk", 0.01, float),
         SettingsProperty("disk_aspect_ratio_avg", "disk", 0.03, float),
         SettingsProperty("disk_bh_torque_condition", "disk", 0.1, float),
-        SettingsProperty("disk_bh_eddington_ratio", "disk", 1.0, float),
+        SettingsProperty("smbh_eddington_ratio", "disk", 0.5, float),
         SettingsProperty("disk_bh_orb_ecc_max_init", "disk", 0.9, float),
         SettingsProperty("disk_radius_capture_outer", "disk", 1.e3, float),
         SettingsProperty("disk_bh_pro_orb_ecc_crit", "disk", 0.01, float),
@@ -161,7 +161,7 @@ DEFAULT_SETTINGS: list[SettingsProperty | StaticSettingsProperty] = [
         SettingsProperty("mass_pile_up", "bh", 35.0, float),
         SettingsProperty("initial_binary_orbital_ecc", "bh", 0.01, float),
         SettingsProperty("fraction_bin_retro", "bh", 0.0, float),
-        SettingsProperty("flag_use_surrogate", "bh", False, bool),
+        SettingsProperty("flag_use_surrogate", "bh", -1, int),
         SettingsProperty("flag_use_spin_check", "bh", False, bool),
         SettingsProperty("mean_harden_energy_delta", "bh", 0.9, float),
         SettingsProperty("var_harden_energy_delta", "bh", 0.025, float),
@@ -175,6 +175,7 @@ DEFAULT_SETTINGS: list[SettingsProperty | StaticSettingsProperty] = [
         SettingsProperty("bondi_fraction", "bh", 1e-5, float),
         SettingsProperty("stalling_separation", "bh", 0.0, float),
         SettingsProperty("gas_hardening_prescription", "bh", "baruteau", str),
+        SettingsProperty("disk_bh_eddington_ratio", "bh", 1.0, float),
         StaticSettingsProperty("disk_bh_eddington_mass_growth_rate", "bh", 2.3e-8, float),
         StaticSettingsProperty("disk_bh_spin_resolution_min", "bh", 0.02, float),
         StaticSettingsProperty("min_bbh_gw_separation", "bh", 2.0, float),
@@ -240,6 +241,7 @@ DEFAULT_SETTINGS: list[SettingsProperty | StaticSettingsProperty] = [
         StaticSettingsProperty("bbh_inter_array_name", "arrays", "blackholes_binary_inter", str),
     ]
 
+SETTING_TYPES = {prop.name : prop.prop_type for prop in DEFAULT_SETTINGS}
 
 class CategoryProxy:
     """
@@ -365,6 +367,8 @@ class SettingsManager:
         if isinstance(override, np.float64) and expected == float:
             return float(override)
         if isinstance(override, np.int64) and expected == int:
+            return int(override)
+        if isinstance(override, np.uint64) and expected == int:
             return int(override)
 
         if isinstance(prop, OptionalSettingsProperty) and isinstance(override, NoneType):

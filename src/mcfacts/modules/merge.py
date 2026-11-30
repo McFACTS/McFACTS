@@ -15,7 +15,7 @@ from mcfacts.objects.disk import AGNDisk
 from mcfacts.objects.agn_object_array import FilingCabinet, AGNBinaryBlackHoleArray, AGNBlackHoleArray, AGNMergedBlackHoleArray
 from mcfacts.objects.timeline import TimelineActor
 from mcfacts.utilities import unit_conversion, checks, peters
-from mcfacts.utilities.random_state import uuid_provider
+from mcfacts.utilities.random_state import uuid_provider, global_numpy_random_from
 from mcfacts.utilities.unit_conversion import si_from_r_g
 from mcfast import merged_orb_ecc_helper, shock_luminosity_helper, jet_luminosity_helper, \
     analytical_kick_velocity_helper
@@ -930,6 +930,7 @@ def merge_blackholes_precession(
     #### Setup ####
     # Import Davide's precession package
     import precession
+
     # We need theta1, theta2, deltaphi, q, chi1, and chi2.
     # mass_1 and mass_2 need to be consistent with LVK
     mass_switch = mass_1 < mass_2
@@ -992,117 +993,119 @@ def merge_blackholes_precession(
     critical_separation = ((separation_inspiral * const.c**2 / const.G) / \
         ((mass_1 + mass_2) * u.solMass)).si.value
 
-    # Check for unphysical spins
-    chi_eff = precession.eval_chieff(
-        theta1,
-        theta2,
-        mass_ratio,
-        chi_1,
-        chi_2,
-    )
-
-    #### Inspiral ####
-    for i in range(mass_1.size):
-        # Check separation
-        if bin_sep_M[i] < critical_separation[i]:
-            continue
-        elif bin_sep_M[i] > 1000:
-            bin_sep_M[i] = 1000
-        # Check angle
-        if (theta1[i] == 0) and (theta2[i] == 0):
-            # Not precessing
-            continue
-        # Check chi effective limits
-        chi_eff_minus, chi_eff_plus = precession.chiefflimits(
-            q=mass_ratio[i],
-            chi1=chi_1[i],
-            chi2=chi_2[i],
+    with global_numpy_random_from(random):
+        # Check for unphysical spins
+        chi_eff = precession.eval_chieff(
+            theta1,
+            theta2,
+            mass_ratio,
+            chi_1,
+            chi_2,
         )
-        _chi_eff_minus = min(chi_eff_minus,chi_eff_plus)
-        _chi_eff_plus = max(chi_eff_minus,chi_eff_plus)
-        chi_eff_minus, chi_eff_plus = _chi_eff_minus, _chi_eff_plus
-        if (chi_eff[i] > chi_eff_plus) or (chi_eff[i] < chi_eff_minus):
-            print(f"chi_eff[i]: {chi_eff[i]}")
-            print(f"chi_eff_minus: {chi_eff_minus}")
-            print(f"chi_eff_plus: {chi_eff_plus}")
-            print(f"mass_1[i]: {mass_1[i]}")
-            print(f"mass_2[i]: {mass_2[i]}")
-            print(f"theta1[i]: {theta1[i]}")
-            print(f"theta2[i]: {theta2[i]}")
-            print(f"deltaphi[i]: {deltaphi[i]}")
-            print(f"mass_ratio[i]: {mass_ratio[i]}")
-            print(f"chi_1[i]: {chi_1[i]}")
-            print(f"chi_2[i]: {chi_2[i]}")
-            warnings.warn(f"Nonphysical chi effective: {chi_eff}")
-            #raise ValueError(f"Nonphysical chi effective: {chi_eff}")
-            if chi_eff[i] > chi_eff_plus:
-                chi_eff[i] = chi_eff_plus
-            elif chi_eff[i] < chi_eff_minus:
-                chi_eff[i] = chi_eff_minus
-            else:
-                raise ValueError(f"Nonphysical chi effective: {chi_eff}")
-        # Evolve binary
-        try:
-            evolve_outputs = precession.inspiral_precav(
-                r=[bin_sep_M[i],critical_separation[i]],
-                theta1=theta1[i],
-                theta2=theta2[i],
-                deltaphi=deltaphi[i],
+
+        #### Inspiral ####
+        for i in range(mass_1.size):
+            # Check separation
+            if bin_sep_M[i] < critical_separation[i]:
+                continue
+            elif bin_sep_M[i] > 1000:
+                bin_sep_M[i] = 1000
+            # Check angle
+            if (theta1[i] == 0) and (theta2[i] == 0):
+                # Not precessing
+                continue
+            # Check chi effective limits
+            chi_eff_minus, chi_eff_plus = precession.chiefflimits(
                 q=mass_ratio[i],
                 chi1=chi_1[i],
                 chi2=chi_2[i],
             )
-        except OverflowError:
-            # This is an internal precession error
-            # Binary is not evolved.
-            continue
-        if np.isnan(evolve_outputs["deltaphi"][0,-1]):
-            # If the spins are not finite, do not evolve binary
-            continue
-        # Update quantities
-        bin_sep_M[i] = critical_separation[i]
-        #chi_1[i] = evolve_outputs["chi1"][0,-1]
-        #chi_2[i] = evolve_outputs["chi2"][0,-1]
-        theta1[i] = evolve_outputs["theta1"][0,-1]
-        theta2[i] = evolve_outputs["theta2"][0,-1]
-        deltaphi[i] = evolve_outputs["deltaphi"][0,-1]
-        #print(evolve_outputs)
-        #raise Exception
+            _chi_eff_minus = min(chi_eff_minus,chi_eff_plus)
+            _chi_eff_plus = max(chi_eff_minus,chi_eff_plus)
+            chi_eff_minus, chi_eff_plus = _chi_eff_minus, _chi_eff_plus
+            if (chi_eff[i] > chi_eff_plus) or (chi_eff[i] < chi_eff_minus):
+                print(f"chi_eff[i]: {chi_eff[i]}")
+                print(f"chi_eff_minus: {chi_eff_minus}")
+                print(f"chi_eff_plus: {chi_eff_plus}")
+                print(f"mass_1[i]: {mass_1[i]}")
+                print(f"mass_2[i]: {mass_2[i]}")
+                print(f"theta1[i]: {theta1[i]}")
+                print(f"theta2[i]: {theta2[i]}")
+                print(f"deltaphi[i]: {deltaphi[i]}")
+                print(f"mass_ratio[i]: {mass_ratio[i]}")
+                print(f"chi_1[i]: {chi_1[i]}")
+                print(f"chi_2[i]: {chi_2[i]}")
+                warnings.warn(f"Nonphysical chi effective: {chi_eff}")
+                #raise ValueError(f"Nonphysical chi effective: {chi_eff}")
+                if chi_eff[i] > chi_eff_plus:
+                    chi_eff[i] = chi_eff_plus
+                elif chi_eff[i] < chi_eff_minus:
+                    chi_eff[i] = chi_eff_minus
+                else:
+                    raise ValueError(f"Nonphysical chi effective: {chi_eff}")
+            # Evolve binary
+            try:
+                evolve_outputs = precession.inspiral_precav(
+                    r=[bin_sep_M[i],critical_separation[i]],
+                    theta1=theta1[i],
+                    theta2=theta2[i],
+                    deltaphi=deltaphi[i],
+                    q=mass_ratio[i],
+                    chi1=chi_1[i],
+                    chi2=chi_2[i],
+                )
+            except OverflowError:
+                # This is an internal precession error
+                # Binary is not evolved.
+                continue
+            if np.isnan(evolve_outputs["deltaphi"][0,-1]):
+                # If the spins are not finite, do not evolve binary
+                continue
+            # Update quantities
+            bin_sep_M[i] = critical_separation[i]
+            #chi_1[i] = evolve_outputs["chi1"][0,-1]
+            #chi_2[i] = evolve_outputs["chi2"][0,-1]
+            theta1[i] = evolve_outputs["theta1"][0,-1]
+            theta2[i] = evolve_outputs["theta2"][0,-1]
+            deltaphi[i] = evolve_outputs["deltaphi"][0,-1]
+            #print(evolve_outputs)
+            #raise Exception
 
-    #### Merger ####
-    bh_mass_merged = precession.remnantmass(
-        theta1,
-        theta2,
-        mass_ratio,
-        chi_1,
-        chi_2,
-    ) * (mass_1 + mass_2)
-    bh_v_kick = precession.remnantkick(
-        theta1,
-        theta2,
-        deltaphi,
-        mass_ratio,
-        chi_1,
-        chi_2,
-        kms=True
-    )
-    bh_spin_merged = precession.remnantspin(
-        theta1,
-        theta2,
-        deltaphi,
-        mass_ratio,
-        chi_1,
-        chi_2,
-    )
-    bh_thetaL = precession.remnantspindirection(
-        theta1,
-        theta2,
-        deltaphi,
-        bin_sep_M,
-        mass_ratio,
-        chi_1,
-        chi_2,
-    )
+        #### Merger ####
+        bh_mass_merged = precession.remnantmass(
+            theta1,
+            theta2,
+            mass_ratio,
+            chi_1,
+            chi_2,
+        ) * (mass_1 + mass_2)
+        bh_v_kick = precession.remnantkick(
+            theta1,
+            theta2,
+            deltaphi,
+            mass_ratio,
+            chi_1,
+            chi_2,
+            kms=True
+        )
+        bh_spin_merged = precession.remnantspin(
+            theta1,
+            theta2,
+            deltaphi,
+            mass_ratio,
+            chi_1,
+            chi_2,
+        )
+        bh_thetaL = precession.remnantspindirection(
+            theta1,
+            theta2,
+            deltaphi,
+            bin_sep_M,
+            mass_ratio,
+            chi_1,
+            chi_2,
+        )
+
     if not np.all(np.isfinite(bh_spin_merged)):
         print(f"chi_eff: {chi_eff}")
         print(f"chi_eff_minus: {chi_eff_minus}")
@@ -1249,18 +1252,23 @@ def merge_blackholes(blackholes_binary, blackholes_pro, blackholes_merged, bh_bi
             surrogate
         )
     elif flag_use_surrogate == -1:
-        # Call Davide's code
-        bh_mass_merged, bh_spin_merged, bh_spin_angle_merged, bh_v_kick, bh_mass_1_20Hz, bh_mass_2_20Hz, bh_spin_1_20Hz, bh_spin_2_20Hz = merge_blackholes_precession(
-            blackholes_binary.at_id_num(bh_binary_id_num_merger, "mass_1"),
-            blackholes_binary.at_id_num(bh_binary_id_num_merger, "mass_2"),
-            blackholes_binary.at_id_num(bh_binary_id_num_merger, "spin_1"),
-            blackholes_binary.at_id_num(bh_binary_id_num_merger, "spin_2"),
-            blackholes_binary.at_id_num(bh_binary_id_num_merger, "spin_angle_1"),
-            blackholes_binary.at_id_num(bh_binary_id_num_merger, "spin_angle_2"),
-            blackholes_binary.at_id_num(bh_binary_id_num_merger, "bin_sep"),
-            blackholes_binary.at_id_num(bh_binary_id_num_merger, "bin_ecc"),
-            smbh_mass,
-        )
+        if blackholes_binary.at_id_num(bh_binary_id_num_merger, "mass_1").size > 0:
+            # Call Davide's code
+            bh_mass_merged, bh_spin_merged, bh_spin_angle_merged, bh_v_kick, bh_mass_1_20Hz, bh_mass_2_20Hz, bh_spin_1_20Hz, bh_spin_2_20Hz = merge_blackholes_precession(
+                blackholes_binary.at_id_num(bh_binary_id_num_merger, "mass_1"),
+                blackholes_binary.at_id_num(bh_binary_id_num_merger, "mass_2"),
+                blackholes_binary.at_id_num(bh_binary_id_num_merger, "spin_1"),
+                blackholes_binary.at_id_num(bh_binary_id_num_merger, "spin_2"),
+                blackholes_binary.at_id_num(bh_binary_id_num_merger, "spin_angle_1"),
+                blackholes_binary.at_id_num(bh_binary_id_num_merger, "spin_angle_2"),
+                blackholes_binary.at_id_num(bh_binary_id_num_merger, "bin_sep"),
+                blackholes_binary.at_id_num(bh_binary_id_num_merger, "bin_ecc"),
+                smbh_mass,
+                r_g_in_meters,
+                random
+            )
+        else:
+            bh_mass_merged, bh_spin_merged, bh_spin_angle_merged, bh_v_kick, bh_mass_1_20Hz, bh_mass_2_20Hz, bh_spin_1_20Hz, bh_spin_2_20Hz = np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64), 
     else:
         raise ValueError(f"Invalid option: flag_use_surrogate = {flag_use_surrogate}")
 
@@ -1449,22 +1457,26 @@ class ProcessBinaryBlackHoleMergers(TimelineActor):
                     surrogate
                 ))
         elif sm.flag_use_surrogate == -1:
-            # Call Davide's code
-            (bh_mass_merged, bh_spin_merged, bh_spin_angle_merged, bh_v_kick,
-             bh_mass_1_20_hz, bh_mass_2_20_hz, bh_spin_1_20_hz, bh_spin_2_20_hz) =\
-                merge_blackholes_precession(
-                    blackholes_binary.at_id_num(bh_binary_id_num_merger, "mass"),
-                    blackholes_binary.at_id_num(bh_binary_id_num_merger, "mass_2"),
-                    blackholes_binary.at_id_num(bh_binary_id_num_merger, "spin"),
-                    blackholes_binary.at_id_num(bh_binary_id_num_merger, "spin_2"),
-                    blackholes_binary.at_id_num(bh_binary_id_num_merger, "spin_angle"),
-                    blackholes_binary.at_id_num(bh_binary_id_num_merger, "spin_angle_2"),
-                    blackholes_binary.at_id_num(bh_binary_id_num_merger, "bin_sep"),
-                    blackholes_binary.at_id_num(bh_binary_id_num_merger, "bin_ecc"),
-                    sm.smbh_mass,
-                    sm.r_g_in_meters,
-                    random_generator
-                )
+
+            if blackholes_binary.at_id_num(bh_binary_id_num_merger, "mass").size > 0:
+                # Call Davide's code
+                (bh_mass_merged, bh_spin_merged, bh_spin_angle_merged, bh_v_kick,
+                 bh_mass_1_20_hz, bh_mass_2_20_hz, bh_spin_1_20_hz, bh_spin_2_20_hz) =\
+                    merge_blackholes_precession(
+                        blackholes_binary.at_id_num(bh_binary_id_num_merger, "mass"),
+                        blackholes_binary.at_id_num(bh_binary_id_num_merger, "mass_2"),
+                        blackholes_binary.at_id_num(bh_binary_id_num_merger, "spin"),
+                        blackholes_binary.at_id_num(bh_binary_id_num_merger, "spin_2"),
+                        blackholes_binary.at_id_num(bh_binary_id_num_merger, "spin_angle"),
+                        blackholes_binary.at_id_num(bh_binary_id_num_merger, "spin_angle_2"),
+                        blackholes_binary.at_id_num(bh_binary_id_num_merger, "bin_sep"),
+                        blackholes_binary.at_id_num(bh_binary_id_num_merger, "bin_ecc"),
+                        sm.smbh_mass,
+                        sm.r_g_in_meters,
+                        random_generator
+                    )
+            else:
+                bh_mass_merged, bh_spin_merged, bh_spin_angle_merged, bh_v_kick, bh_mass_1_20_hz, bh_mass_2_20_hz, bh_spin_1_20_hz, bh_spin_2_20_hz = np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64), np.empty(0, dtype=np.float64), 
         else:
             raise ValueError(f"Invalid option: flag_use_surrogate = {sm.flag_use_surrogate}")
 

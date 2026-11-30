@@ -46,7 +46,7 @@ def paardekooper10_torque(orbs_a, orbs_ecc, orb_ecc_crit, disk_dlog10surfdens_dl
     Torque_paardekooper_coeff = -0.85 + dlogSigmadlogR + (0.9 * dlogTempdlogR)
 
     # Check for nans
-    nan_mask = np.isnan(Torque_paardekooper_coeff)
+    nan_mask = ~np.isfinite(Torque_paardekooper_coeff)
     if any(nan_mask):
         if all(orbs_a[migration_indices][nan_mask] < 12.1):
             # They are not migrating if they have already been captured
@@ -462,7 +462,7 @@ def type1_migration_distance(smbh_mass, orbs_a, masses, orbs_ecc, orb_ecc_crit, 
                              disk_feedback_ratio,
                              disk_radius_trap, disk_radius_anti_trap, disk_radius_outer, timestep_duration_yr,
                              flag_phenom_turb, phenom_turb_centroid, phenom_turb_std_dev, bh_min_mass,
-                             torque_prescription, random):
+                             torque_prescription, disk_inner_stable_circ_orb,random):
     """Calculates how far an object migrates in an AGN gas disk in a single timestep given a torque migration timescale
     calculated elsewhere (e.g. torque_migration_timescale)
     Returns their new locations after migration over one timestep.
@@ -504,6 +504,8 @@ def type1_migration_distance(smbh_mass, orbs_a, masses, orbs_ecc, orb_ecc_crit, 
         Torque prescription 'paardekooper' or 'jimenez_masset' ('old' is deprecated),
     random: numpy.random.Generator
         Generator used to generate random numbers
+    disk_inner_stable_circ_orb : float
+        inner stable orbit (~6R_g)
     Returns
     -------
     orbs_a : float array
@@ -636,7 +638,7 @@ def type1_migration_distance(smbh_mass, orbs_a, masses, orbs_ecc, orb_ecc_crit, 
             temp_orbs_a = new_orbs_a[mask_in_trap] - migration_distance[mask_in_trap]
             new_orbs_a[mask_in_trap] = temp_orbs_a
 
-        if smbh_mass < 1.e8 and smbh_mass > 1.e6:
+        if smbh_mass < 1.e8 and smbh_mass >= 1.e6:
             # Trap radius changes as a function of mass.
             # Also new(!) anti-trap radius. Region between trap and anti-trap migrates out, all others migrate inwards
             # Calc new trap radius from Grishin+24
@@ -673,7 +675,7 @@ def type1_migration_distance(smbh_mass, orbs_a, masses, orbs_ecc, orb_ecc_crit, 
             # Get masks for objects outside trap, inside trap and inside anti-trap
             mask_out_trap = new_orbs_a > disk_radius_trap
             mask_in_anti_trap = new_orbs_a < disk_radius_anti_trap
-            mask_in_trap = new_orbs_a > disk_radius_anti_trap and new_orbs_a < disk_radius_trap
+            mask_in_trap = (new_orbs_a > disk_radius_anti_trap) & (new_orbs_a < disk_radius_trap)
 
             # If outside trap migrate inwards
             temp_orbs_a = new_orbs_a[mask_out_trap] - migration_distance[mask_out_trap]
@@ -696,6 +698,10 @@ def type1_migration_distance(smbh_mass, orbs_a, masses, orbs_ecc, orb_ecc_crit, 
     # Assert that objects cannot migrate out of the disk
     new_orbs_a[new_orbs_a > disk_radius_outer] = disk_radius_outer - epsilon_outer_radius[
         new_orbs_a > disk_radius_outer]
+
+    #if new_orbs_a is less than inner disk adds it to EMRI array and remove from blackhole array
+    emri_mask = new_orbs_a < disk_inner_stable_circ_orb #mask for anything lower than circular orbit
+    new_orbs_a[emri_mask] = disk_inner_stable_circ_orb #forces it to be at inner orbit if falls below
 
     # Update orbs_a
     orbs_a[migration_indices] = new_orbs_a
@@ -987,7 +993,6 @@ def type1_migration_binary(smbh_mass, bin_mass_1, bin_mass_2, bin_orb_a, bin_orb
 
     return (new_bin_orb_a)
 
-
 def feedback_bh_hankla(disk_bh_pro_orbs_a, disk_surf_density_func, disk_opacity_func, disk_bh_eddington_ratio,
                        disk_alpha_viscosity, disk_radius_outer):
     """Calculate the ratio of radiative feedback torque to migration torque.
@@ -1008,8 +1013,8 @@ def feedback_bh_hankla(disk_bh_pro_orbs_a, disk_surf_density_func, disk_opacity_
     disk_opacity_model : lambda
         Opacity as a function of radius
     disk_bh_eddington_ratio : float
-        Accretion rate of fully embedded stellar mass black hole [Eddington accretion rate].
-        1.0=embedded BH accreting at Eddington.
+        Accretion rate of fully embedded stellar mass black holes [Eddington accretion rate].
+        1.0 = embedded black holes are accreting at 100% of their Eddington limit.
         Super-Eddington accretion rates are permitted.
         User chosen input set by input file
     disk_alpha_viscosity : float
@@ -1054,14 +1059,18 @@ def feedback_bh_hankla(disk_bh_pro_orbs_a, disk_surf_density_func, disk_opacity_
     # set ratio = 1 (no migration) for black holes at or beyond the disk outer radius
     ratio_feedback_migration_torque[np.where(disk_bh_pro_orbs_a >= disk_radius_outer)] = 1.
 
-    # print("--------")
-    # print(disk_bh_pro_orbs_a)
-    # print(disk_opacity)
-    # print(disk_surface_density)
-    # print(ratio_feedback_migration_torque)
-
-    assert np.isfinite(ratio_feedback_migration_torque).all(), \
-        "Finite check failure: ratio_feedback_migration_torque"
+    nan_mask = ~np.isfinite(ratio_feedback_migration_torque)
+    if np.any(nan_mask):
+        print("disk_bh_pro_orbs_a:", disk_bh_pro_orbs_a[nan_mask])
+        print("disk_surface_density:", disk_surface_density[nan_mask])
+        print("disk_opacity:", disk_opacity[nan_mask])
+        print("disk_bh_eddington_ratio:", disk_bh_eddington_ratio)
+        print("disk_alpha_viscosity:", disk_alpha_viscosity)
+        print("disk_radius_outer:", disk_radius_outer)
+        print("ratio_feedback_migration_torque:", ratio_feedback_migration_torque[nan_mask])
+        raise RuntimeError(
+            "Finite check failure: ratio_feedback_migration_torque"
+        )
 
     return ratio_feedback_migration_torque
 
@@ -1086,11 +1095,6 @@ def feedback_stars_hankla(disk_stars_pro_orbs_a, disk_surf_density_func, disk_op
         can accept a simple float (constant), but this is deprecated
     disk_opacity_model : lambda
         Opacity as a function of radius
-    disk_bh_eddington_ratio : float
-        Accretion rate of fully embedded stellar mass black hole [Eddington accretion rate].
-        1.0=embedded BH accreting at Eddington.
-        Super-Eddington accretion rates are permitted.
-        User chosen input set by input file
     disk_alpha_viscosity : float
         Disk gas viscocity [units??] alpha parameter
     disk_radius_outer : float
@@ -1155,8 +1159,8 @@ def bin_com_feedback_hankla(bin_orb_a, disk_surface_density, disk_opacity_func, 
     disk_opacity_model : lambda
         Opacity as a function of radius
     disk_bh_eddington_ratio : float
-        Accretion rate of fully embedded stellar mass black hole [Eddington accretion rate].
-        1.0=embedded BH accreting at Eddington.
+        Accretion rate of fully embedded stellar mass black holes [Eddington accretion rate].
+        1.0 = embedded black holes are accreting at 100% of their Eddington limit.
         Super-Eddington accretion rates are permitted.
         User chosen input set by input file
     disk_alpha_viscosity : float
@@ -1313,7 +1317,7 @@ class ProgradeBlackHoleMigration(TimelineActor):
                     agn_disk.disk_dlog10temp_dlog10R_func,
                     sm.r_g_in_meters
                 )
-
+                
                 # Thermal torque from JM17 (if flag_thermal_feedback off, this component is 0.)
                 jimenez_masset_thermal_torque_coeff_bh = jimenezmasset17_thermal_torque_coeff(
                     sm.smbh_mass,
@@ -1347,7 +1351,7 @@ class ProgradeBlackHoleMigration(TimelineActor):
                     disk_trap_radius = sm.disk_radius_trap
                     disk_anti_trap_radius = sm.disk_radius_trap
                 # Trap changes as a function of r_g if M_smbh <10^8Msun (default trap radius ~700r_g). Grishin+24
-                if sm.smbh_mass < 1.e8 and sm.smbh_mass > 1.e6:
+                if sm.smbh_mass < 1.e8 and sm.smbh_mass >= 1.e6:
                     disk_trap_radius = sm.disk_radius_trap * (sm.smbh_mass / 1.e8) ** (-1.225)
                     disk_anti_trap_radius = sm.disk_radius_trap * (sm.smbh_mass / 1.e8) ** (0.099)
                 # Trap location changes again at low SMBH mass (Grishin+24)
@@ -1384,6 +1388,7 @@ class ProgradeBlackHoleMigration(TimelineActor):
                 sm.phenom_turb_std_dev,
                 sm.nsc_imf_bh_mode,
                 sm.torque_prescription,
+                sm.disk_inner_stable_circ_orb,
                 random_generator
             )
 
@@ -1392,7 +1397,7 @@ class ProgradeBlackHoleMigration(TimelineActor):
         # Was this supposed to be some sort of edge detection?
         blackholes_array.orb_a = np.where(blackholes_array.orb_a > sm.disk_inner_stable_circ_orb, blackholes_array.orb_a,
                                         3 * sm.disk_inner_stable_circ_orb)
-
+        
         delta_distance = np.abs(new_orb_a_bh - blackholes_array.orb_a)
         delta_distance_meters = unit_conversion.si_from_r_g_optimized(sm.smbh_mass, delta_distance, r_g_defined=sm.r_g_in_meters)
         blackholes_array.migration_velocity = (delta_distance_meters / (timestep_length * u.yr).to(u.s)).value
@@ -1533,7 +1538,7 @@ class BinaryBlackHoleMigration(TimelineActor):
                         disk_trap_radius = sm.disk_radius_trap
                         disk_anti_trap_radius = sm.disk_radius_trap
                     # Trap changes as a function of r_g if M_smbh <10^8Msun (default trap radius ~700r_g). Grishin+24
-                    if sm.smbh_mass < 1.e8 and sm.smbh_mass > 1.e6:
+                    if sm.smbh_mass < 1.e8 and sm.smbh_mass >= 1.e6:
                         disk_trap_radius = sm.disk_radius_trap * (sm.smbh_mass / 1.e8) ** (-1.225)
                         disk_anti_trap_radius = sm.disk_radius_trap * (sm.smbh_mass / 1.e8) ** (0.099)
                     # Trap location changes again at low SMBH mass (Grishin+24)
@@ -1569,6 +1574,7 @@ class BinaryBlackHoleMigration(TimelineActor):
                     sm.phenom_turb_std_dev,
                     sm.nsc_imf_bh_mode,
                     sm.torque_prescription,
+                    sm.disk_inner_stable_circ_orb,
                     random_generator
                 )
 

@@ -13,6 +13,8 @@ Inifile
         If stars over disk_star_initial_mass_cutoff turn into BH (0) or hold at cutoff (1, immortal)
     "smbh_mass"                     : float
         Mass of the supermassive black hole (solMass)
+    "smbh_eddington_ratio"          : float
+        Eddington ratio for the supermassive black hole
     "disk_radius_trap"              : float
         Radius of migration trap in gravitational radii (r_g = G*`smbh_mass`/c^2)
         Should be set to zero if disk model has no trap
@@ -167,6 +169,7 @@ INPUT_TYPES = {
     "flag_coalesce_initial_stars"   : int,
     "flag_initial_stars_BH_immortal": int,
     "smbh_mass"                     : float,
+    "smbh_eddington_ratio"          : float,
     "disk_radius_trap"              : float,
     "disk_radius_outer"             : float,
     "disk_radius_max_pc"            : float,
@@ -425,8 +428,7 @@ def load_disk_arrays(
     # Load data from the surface density file
     disk_surf_density_data = np.loadtxt(fname_disk_surf_density)
     # Truncate surface density data
-    surf_density_mask = disk_surf_density_data[:,1] < disk_radius_outer
-    trunc_surf_density_data = np.flip(disk_surf_density_data[surf_density_mask].T,axis=0)
+    trunc_surf_density_data = np.flip(disk_surf_density_data.T,axis=0)
 
     # open the disk model aspect ratio file and read it in
     # Note format is assumed to be comments with #
@@ -439,8 +441,7 @@ def load_disk_arrays(
     # Load data from the aspect ratio file
     disk_aspect_ratio_data = np.loadtxt(fname_disk_aspect_ratio)
     # Truncate aspect ratio data
-    aspect_ratio_mask = disk_aspect_ratio_data[:,1] < disk_radius_outer
-    trunc_aspect_ratio_data = np.flip(disk_aspect_ratio_data[aspect_ratio_mask].T,axis=0)
+    trunc_aspect_ratio_data = np.flip(disk_aspect_ratio_data.T,axis=0)
 
     # Get opacity filename
     fname_disk_opacity = disk_model_name + '_opacity.txt'
@@ -449,8 +450,7 @@ def load_disk_arrays(
     # Load data from opacity file
     disk_opacity_data = np.loadtxt(fname_disk_opacity)
     # Truncate opacity data
-    opacity_mask = disk_opacity_data[:,1] < disk_radius_outer
-    trunc_opacity_data = np.flip(disk_opacity_data[opacity_mask].T,axis=0)
+    trunc_opacity_data = np.flip(disk_opacity_data.T,axis=0)
 
     # Get sound speed filename
     fname_disk_sound_speed = disk_model_name + '_sound_speed.txt'
@@ -459,8 +459,7 @@ def load_disk_arrays(
     # Load data from opacity file
     disk_sound_speed_data = np.loadtxt(fname_disk_sound_speed)
     # Truncate disk at outer radius
-    sound_speed_mask = disk_sound_speed_data[:,1] < disk_radius_outer
-    trunc_sound_speed_data = np.flip(disk_sound_speed_data[sound_speed_mask].T,axis=0)
+    trunc_sound_speed_data = np.flip(disk_sound_speed_data.T,axis=0)
 
     # Get density filename
     fname_disk_density = disk_model_name + '_density.txt'
@@ -469,8 +468,7 @@ def load_disk_arrays(
     # Load data from opacity file
     disk_density_data = np.loadtxt(fname_disk_density)
     # Truncate disk at outer radius
-    density_mask = disk_density_data[:,1] < disk_radius_outer
-    trunc_density_data = np.flip(disk_density_data[density_mask].T,axis=0)
+    trunc_density_data = np.flip(disk_density_data.T,axis=0)
 
     # Get omega filename
     fname_disk_omega = disk_model_name + '_omega.txt'
@@ -479,8 +477,7 @@ def load_disk_arrays(
     # Load data from opacity file
     disk_omega_data = np.loadtxt(fname_disk_omega)
     # Truncate disk at outer radius
-    omega_mask = disk_omega_data[:,1] < disk_radius_outer
-    trunc_omega_data = np.flip(disk_omega_data[omega_mask].T,axis=0)
+    trunc_omega_data = np.flip(disk_omega_data.T,axis=0)
 
     # Get pressure grad filename
     fname_disk_pressure_gradient = disk_model_name + '_pressure_gradient.txt'
@@ -489,8 +486,7 @@ def load_disk_arrays(
     # Load data from opacity file
     disk_pressure_gradient_data = np.loadtxt(fname_disk_pressure_gradient)
     # Truncate disk at outer radius
-    pressure_mask = disk_pressure_gradient_data[:,1] < disk_radius_outer
-    trunc_pressure_data = np.flip(disk_pressure_gradient_data[pressure_mask].T,axis=0)
+    trunc_pressure_data = np.flip(disk_pressure_gradient_data.T,axis=0)
 
     # Get temp filename
     fname_disk_temperature = disk_model_name + '_temperature.txt'
@@ -499,8 +495,7 @@ def load_disk_arrays(
     # Load data from opacity file
     disk_temperature_data = np.loadtxt(fname_disk_temperature)
     # Truncate disk at outer radius
-    temperature_mask = disk_temperature_data[:,1] < disk_radius_outer
-    trunc_temperature_data = np.flip(disk_temperature_data[temperature_mask].T,axis=0)
+    trunc_temperature_data = np.flip(disk_temperature_data.T,axis=0)
 
     # Now redefine arrays used to generate interpolating functions in terms of truncated arrays
     return trunc_surf_density_data, trunc_aspect_ratio_data, trunc_opacity_data, trunc_sound_speed_data, trunc_density_data, trunc_omega_data, trunc_pressure_data, trunc_temperature_data
@@ -623,7 +618,7 @@ def construct_disk_pAGN(
     smbh_mass,
     disk_radius_outer,
     disk_alpha_viscosity,
-    disk_bh_eddington_ratio,
+    smbh_eddington_ratio,
     rad_efficiency=0.1,
     ):
     """Construct AGN disk model using the pAGN code.
@@ -649,6 +644,8 @@ def construct_disk_pAGN(
         final element of disk_model_radius_array (units of r_g)
     disk_alpha_viscosity : float
         disk viscosity 'alpha'
+    smbh_eddington_ratio : float
+        Eddington ratio for the supermassive black hole
     rad_efficiency : float
         An input for pAGN
 
@@ -676,7 +673,7 @@ def construct_disk_pAGN(
         base_args = {
             'Mbh': smbh_mass*pagn_ct.MSun,
             'alpha': disk_alpha_viscosity, 
-            'le': disk_bh_eddington_ratio,
+            'le': smbh_eddington_ratio,
             'eps': rad_efficiency
         }
     elif 'thompson' in disk_model_name:
@@ -686,7 +683,7 @@ def construct_disk_pAGN(
             'm': disk_alpha_viscosity, 
         }
             #'epsilon': rad_efficiency
-            #'le': disk_bh_eddington_ratio,\
+            #'le': smbh_eddington_ratio,\
         Rg = smbh_mass * ct.M_sun * ct.G / (ct.c**2)
         # pAGN TQM disk models exclude `Rout`, so feed pAGN a slightly
         # larger value (+1%) than the user set for `disk_radius_outer`
@@ -716,7 +713,7 @@ def construct_disk_interp(
     disk_radius_outer,
     disk_model_name,
     disk_alpha_viscosity,
-    disk_bh_eddington_ratio,
+    smbh_eddington_ratio,
     disk_radius_max_pc=0.,
     flag_use_pagn=0,
     verbose=0,
@@ -731,6 +728,8 @@ def construct_disk_interp(
             final element of disk_model_radius_array (units of r_g)
         disk_alpha_viscosity : float
             disk viscosity 'alpha'
+        smbh_eddington_ratio : float
+            Eddington ratio for the supermassive black hole
         disk_radius_max_pc : float
             Maximum disk size in parsecs (0. for off)
         flag_use_pagn : int
@@ -775,7 +774,7 @@ def construct_disk_interp(
                 smbh_mass,
                 disk_radius_outer,
                 disk_alpha_viscosity,
-                disk_bh_eddington_ratio,
+                smbh_eddington_ratio,
             )
 
     # Truncate disk models at outer disk radius

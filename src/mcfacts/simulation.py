@@ -30,6 +30,7 @@ from mcfacts.objects.disk import AGNDisk
 from mcfacts.objects.galaxy import Galaxy
 from mcfacts.objects.populators import SingleBlackHolePopulator, SingleStarPopulator
 from mcfacts.objects.snapshot import SnapshotHandler, TxtSnapshotHandler
+from mcfacts.objects.snapshot import IniSnapshotHandler
 from mcfacts.objects.snapshot import HDF5SnapshotHandler
 from mcfacts.objects.timeline import SimulationTimeline
 
@@ -88,8 +89,8 @@ def run_galaxy(
     active_phase_timeline.add_timeline_actors([
         ProgradeBlackHoleMigration(target_array=innerdisk_array),
         ProgradeBlackHoleMigration(target_array=prograde_array),
+        InnerDiskFilter(),
         SingleBlackHoleRealityCheck(),
-
         ProgradeBlackHoleAccretion(target_array=innerdisk_array),
         ProgradeBlackHoleAccretion(target_array=prograde_array),
         ProgradeBlackHoleDamping(target_array=innerdisk_array),
@@ -173,6 +174,12 @@ def main(settings: SettingsManager):
             "settings",
             settings,
         )
+    elif isinstance(settings_snapshot_handler, IniSnapshotHandler):
+        settings_snapshot_handler.save_settings(
+            settings.output_dir,
+            "settings",
+            settings,
+        )
     elif isinstance(settings_snapshot_handler, HDF5SnapshotHandler):
         settings_snapshot_handler.save_settings(
             settings.output_dir,
@@ -180,7 +187,7 @@ def main(settings: SettingsManager):
             settings,
         )
     else:
-        NotImplementedError(
+        raise NotImplementedError(
             "I don't know how to save settings using "
             f"{settings_snapshot_handler}"
         )
@@ -216,7 +223,13 @@ def main(settings: SettingsManager):
         # Create instance of populators
         single_bh_populator = SingleBlackHolePopulator()
         single_star_populator = SingleStarPopulator()
-        galaxy.populate([single_bh_populator, single_star_populator], agn_disk)
+        # For smbh_mass != 1e8, allow empty galaxies
+        default_strict_fill = settings.smbh_mass == 1.e8
+        galaxy.populate(
+            [single_bh_populator, single_star_populator],
+            agn_disk,
+            strict_fill=default_strict_fill,
+        )
 
         ## Run the galaxy ##
         run_galaxy(settings, galaxy, agn_disk=agn_disk)
