@@ -13,6 +13,9 @@ authors:
   - name: Nicolas Posner
     orcid: 0009-0004-4600-5074
     affiliation: "9"
+  - name: Vera Delfavero
+    orcid: 0000-0001-7099-765X
+    affiliation: "8"
   - name: K.E. Saavik Ford
     orcid: 0000-0002-5956-851X
     affiliation: "1, 2, 3, 7"
@@ -22,9 +25,6 @@ authors:
   - name: Harrison E. Cook
     orcid: 0000-0001-7163-8712
     affiliation: "4"
-  - name: Vera Delfavero
-    orcid: 0000-0001-7099-765X
-    affiliation: "8"
   - name: Miranda McCarthy
     orcid: 0009-0005-9964-4790
     affiliation: "1, 2"
