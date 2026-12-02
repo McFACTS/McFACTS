@@ -173,6 +173,7 @@ DEFAULT_SETTINGS: list[SettingsProperty | StaticSettingsProperty] = [
         SettingsProperty("flag_dynamics_sweep", "bh", True, bool),
         SettingsProperty("flag_enable_bondi", "bh", False, bool),
         SettingsProperty("bondi_fraction", "bh", 1e-5, float),
+        SettingsProperty("flag_bh_accretion_prescription", "bh", "eddington", str),
         SettingsProperty("stalling_separation", "bh", 0.0, float),
         SettingsProperty("gas_hardening_prescription", "bh", "baruteau", str),
         SettingsProperty("disk_bh_eddington_ratio", "bh", 1.0, float),

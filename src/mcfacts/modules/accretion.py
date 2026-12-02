@@ -271,7 +271,8 @@ def accrete_star_mass_optimized(disk_star_pro_masses,
 
 
 def change_bh_mass(disk_bh_pro_masses, disk_bh_eddington_ratio, disk_bh_eddington_mass_growth_rate,
-                   timestep_duration_yr):
+                   timestep_duration_yr, bh_orb_a, disk_aspect_ratio, disk_T, disk_density, disk_sound_speed, 
+                   disk_alpha_viscosity, smbh_mass, r_g_in_meters, flag_bh_accretion_prescription):
     """Adds mass according to chosen BH mass accretion prescription
 
     Takes initial BH masses at start of timestep and adds mass according to
@@ -296,15 +297,150 @@ def change_bh_mass(disk_bh_pro_masses, disk_bh_eddington_ratio, disk_bh_eddingto
     disk_bh_pro_new_masses : numpy.ndarray
         Masses [M_sun] of black holes after accreting at prescribed rate for one timestep with :obj:`float` type
     """
-    # Mass grows exponentially for length of timestep:
-    disk_bh_pro_new_masses = disk_bh_pro_masses * np.exp(
-        disk_bh_eddington_mass_growth_rate * disk_bh_eddington_ratio * timestep_duration_yr)
+    if flag_bh_accretion_prescription == 'marg':
+        # Convert eddinton mass accretion rate to cgs
+        m_sun_g = 1.98841e+33 
+        yr_in_s = (1 * u.yr).to('s').value
+        dm_edd = (disk_bh_eddington_mass_growth_rate * m_sun_g) / yr_in_s
+        #print("m edd")
+        #print(dm_edd)
+
+        # Convert disk parameters to cgs units
+        disk_density_cgs = disk_density(bh_orb_a) * 1e-3
+        sound_speed_cgs = disk_sound_speed(bh_orb_a) * 1e2
+        disk_bh_pro_masses_cgs = disk_bh_pro_masses * m_sun_g
+
+        # Get height in rg from the aspect ratio, then convert to si
+        disk_height_rg = disk_aspect_ratio(bh_orb_a) * bh_orb_a 
+        disk_height_m = unit_conversion.si_from_r_g_optimized(smbh_mass, disk_height_rg, r_g_defined=r_g_in_meters)
+
+        # Convert disk height to cm
+        disk_height_cgs = disk_height_m.value * 1e2
+
+        # Get the Hill radius in [R_g] and convert to [m]. note disk_bh_pro_masses needs to be in Msun to have
+        # compatible units with smbh_mass
+        r_hill_rg = bh_orb_a * ((disk_bh_pro_masses / smbh_mass) / 3)**(1 / 3)
+        r_hill_m = unit_conversion.si_from_r_g_optimized(smbh_mass, r_hill_rg, r_g_defined=r_g_in_meters)
+
+        # Convert r_hill to cm
+        r_hill_cm = r_hill_m.value * 1e2
+
+        # r bondi is in cm:
+        r_bondi = (const.G.cgs.value * disk_bh_pro_masses_cgs) / sound_speed_cgs**2 
+
+        # Radius BH can accrete from should be the minimum between Bondi sphere, Hill sphere, and disk height
+        r = np.minimum(r_bondi, r_hill_cm, disk_height_cgs)
+
+        # Get Msmbh in [g] for orbital frequency
+        smbh_mass_g = smbh_mass * m_sun_g
+
+        bh_orb_a_m = unit_conversion.si_from_r_g_optimized(smbh_mass, bh_orb_a, r_g_defined=r_g_in_meters)
+        bh_orb_a_cm = bh_orb_a_m.value * 1e2
+        # Get orbital frequency
+        omega = np.sqrt((const.G.cgs.value * smbh_mass_g) / bh_orb_a_cm**3)
+
+        # Get effective velocity
+        V_eff = np.sqrt(sound_speed_cgs**2 + (omega * r_hill_cm)**2)
+
+        # gas capture rate, which with bondi with some corrections
+        dm_acc = np.e**(3/2) * np.pi * disk_density_cgs * V_eff * r**2 * np.minimum(1, (disk_height_cgs/r))
+        # set jet velocity, [km]/[s]
+        v_j = 1e4
+
+        # dm_j and dm_feed given by Epstein-Martin+26
+        # dm_j is in units that dm_bondi is in
+        dm_j = 1e-4 * (v_j / 1e4)**(-1.5) * (disk_T(bh_orb_a) / 1741)**(1.09) * (disk_density_cgs / 2e-17)**(0.42) * dm_acc
+        dm_feed = (1/4) * (np.sqrt((5/3)*dm_edd) + np.sqrt((5/3)*dm_edd + 4*dm_j))
+
+        #print("dm feed")
+        #print(dm_feed)
+        #print(dm_j)
+        #print("difference")
+        #print(dm_feed - dm_j)
+
+        # Time steps are in years, but t_v is in seconds, convert 
+        #timestep_duration_s = timestep_duration_yr * yr_in_s
+
+        if dm_feed == dm_acc:
+            disk_bh_marg_mass_growth_rate = dm_acc
+        else:
+            # Mass growth rate defined by Epstein-Martin+26 is
+            disk_bh_marg_mass_growth_rate = np.sqrt(5/3 * dm_edd * dm_feed) # in G / s
+        rate_Msun_yr = disk_bh_marg_mass_growth_rate * yr_in_s / m_sun_g
+        #m_accreted_g = disk_bh_marg_mass_growth_rate * timestep_duration_s
+        #m_accreted = m_accreted_g / m_sun_g  # in Msun
+        #print("marg rate")
+        #print(rate_Msun_yr)
+        #print("m accreted")
+        #print(m_accreted)
+
+        #print("ratio marg/edd")
+        #print(rate_Msun_yr/dm_edd)
+
+        # Calculate the total gas mass available to accrete from the annulus carved by BH's orbit:
+        #m_gas_tot = 2*disk_density_cgs*np.pi*bh_orb_a_cm*(np.pi*r**2) # should r be r or r_b? THIS IS IN G!
+        #print("m gas available")
+        #print(m_gas_tot)
+
+        # Calculate the viscous timescale t_v note, this is 400 [s] outfront, not [yr]
+        # Maybe check B work at some point but I believe him
+        #t_v = 400 * (disk_aspect_ratio(bh_orb_a) / 0.05)**(-2) * (disk_alpha_viscosity / 0.03)**(-1) * (disk_bh_pro_masses / 10) * (bh_orb_a / 150)**(3/2)
+        
+        #n_refill = timestep_duration_s / t_v
+
+        # Mass grows exponentially for length of timestep:
+        disk_bh_pro_new_masses = disk_bh_pro_masses * np.exp((rate_Msun_yr / timestep_duration_yr / disk_bh_pro_masses))
+        #print(disk_bh_pro_new_masses)
+    #if flag_bh_accretion_regime == 'chaotic':
+     #   mdot = ...
+        #print(disk_bh_pro_new_masses)
+
+    if flag_bh_accretion_prescription == 'eddington' or flag_bh_accretion_prescription == 'chaotic':
+        # Mass grows exponentially for length of timestep:
+        disk_bh_pro_new_masses = disk_bh_pro_masses * np.exp(
+            disk_bh_eddington_mass_growth_rate * disk_bh_eddington_ratio * timestep_duration_yr)
 
     assert np.all(disk_bh_pro_new_masses > 0), \
         "disk_bh_pro_new_masses has values <= 0"
 
     return disk_bh_pro_new_masses
 
+def chaotic_bh_accretion_sign(disk_bh_pro_orbs_a,
+                            disk_bh_pro_orbs_ecc,
+                            disk_bh_pro_orbs_ecc_crit,
+                            disk_bh_eddington_ratio,
+                            smbh_mass,
+                            timestep_duration_yr,
+                            r_g_in_meters,
+                            random):
+    m_sun_g = 1.98841e+33 
+    yr_s = (1 *u.yr).to('s').value
+    smbh_mass_g = smbh_mass * m_sun_g
+
+    disk_bh_pro_orbs_a_m = unit_conversion.si_from_r_g_optimized(smbh_mass, disk_bh_pro_orbs_a, r_g_defined=r_g_in_meters)
+
+    # Convert orb_a to cm
+    disk_bh_pro_orbs_a_cm = disk_bh_pro_orbs_a_m.value * 1e2
+
+    # Convert orb_a to pc
+    disk_bh_pro_orbs_a_pc = (disk_bh_pro_orbs_a_m).to(u.pc).value
+
+    orb_t_s = 2.0 * np.pi * np.sqrt(disk_bh_pro_orbs_a_cm**3 / (const.G.cgs.value * smbh_mass_g))
+    orb_t_yr = orb_t_s / yr_s
+
+    # this is my og interpretation
+    n_episodes = np.maximum(1, np.floor(timestep_duration_yr / orb_t_yr)).astype(int)
+    # S is the number of episodes dfn in Chen+23
+    #S = 3e4 * (disk_bh_eddington_ratio / 0.1) * (smbh_mass / 1e8)**0.5 * (disk_bh_pro_orbs_a_pc / 0.3)**-1.5
+    #n_episodes = np.maximum(1, np.floor(S)).astype(int)
+    #print(n_episodes)
+    p_prograde = 0.503
+    n_pro = random.binomial(n_episodes, p_prograde, size=len(disk_bh_pro_orbs_a))
+    #print(n_pro)
+
+    sign = (2.0 * n_pro - n_episodes) / n_episodes
+    #print(direction)
+    return sign
 
 def change_bh_spin(disk_bh_pro_spins,
                    disk_bh_pro_spin_angles,
@@ -312,9 +448,13 @@ def change_bh_spin(disk_bh_pro_spins,
                    disk_bh_torque_condition,
                    disk_bh_spin_minimum_resolution,
                    timestep_duration_yr,
+                   disk_bh_pro_orbs_a,
                    disk_bh_pro_orbs_ecc,
                    disk_bh_pro_orbs_ecc_crit,
-                   random):
+                   smbh_mass,
+                   random,
+                   r_g_in_meters,
+                   flag_bh_accretion_prescription):
     """Updates the spin magnitude of the embedded black holes based on their accreted mass in this timestep.
 
     Parameters
@@ -352,7 +492,7 @@ def change_bh_spin(disk_bh_pro_spins,
     # A retrograde BH a=-1 will spin down to a=0 when it accretes a factor sqrt(3/2)=1.22 in mass (Bardeen 1970).
     # Since M_edd/t = 2.3 e-8 M0/yr or 2.3e-4M0/10kyr then M(t)=M0*exp((M_edd/t)*f_edd*time)
     # so M(t)~1.2=M0*exp(0.2) so in 10^7yr, spin should go a=-1 to a=0. Or delta a ~ 10^-3 every 10^4yr.
-
+    
     normalized_Eddington_ratio = disk_bh_eddington_ratio / 1.0
     normalized_timestep = timestep_duration_yr / 1.e4
     normalized_spin_torque_condition = disk_bh_torque_condition / 0.1
@@ -378,25 +518,58 @@ def change_bh_spin(disk_bh_pro_spins,
     # Assume spin z-comp are the same as before to start
     disk_bh_pro_spins_new_z = disk_bh_pro_spins_z
 
-    # Singleton BH with orb_ecc > orb_ecc_crit will spin down bc accrete retrograde
-    indices_bh_spin_down = np.asarray(disk_bh_pro_orbs_ecc > disk_bh_pro_orbs_ecc_crit).nonzero()[0]
-    # Singleton BH with orb ecc < disk_star_pro_orbs_ecc_crit will spin up b/c accrete prograde
-    indices_bh_spin_up = np.asarray(disk_bh_pro_orbs_ecc <= disk_bh_pro_orbs_ecc_crit).nonzero()[0]
+    if flag_bh_accretion_prescription == 'chaotic':
+        sign = chaotic_bh_accretion_sign(disk_bh_pro_orbs_a, 
+                                              disk_bh_pro_orbs_ecc, 
+                                              disk_bh_pro_orbs_ecc_crit, 
+                                              disk_bh_eddington_ratio,
+                                              smbh_mass,
+                                              timestep_duration_yr,
+                                              r_g_in_meters,
+                                              random
+                                              )
+        
+        ecc_retro = disk_bh_pro_orbs_ecc > disk_bh_pro_orbs_ecc_crit
+        sign = np.where(ecc_retro, -1.0, sign)
 
-    # Updating the z-component of the black holes spins
-    # disk_bh_pro_spins_new[prograde_orb_ang_mom_indices]=disk_bh_pro_spins_new[prograde_orb_ang_mom_indices]+(4.4e-3*normalized_Eddington_ratio*normalized_spin_torque_condition*normalized_timestep)
-    disk_bh_pro_spins_new_z[indices_bh_spin_up] = disk_bh_pro_spins_z[indices_bh_spin_up] + spin_iteration
-    # Spin down BH with orb ecc > disk_bh_pro_orbs_ecc_crit
-    disk_bh_pro_spins_new_z[indices_bh_spin_down] = disk_bh_pro_spins_z[indices_bh_spin_down] - spin_iteration
+        indices_bh_spin_up = np.asarray(sign > 0).nonzero()[0]
+        indices_bh_spin_down = np.asarray(sign < 0).nonzero()[0]
+
+        update_weight = np.abs(sign)
+       # print(direction)
+
+        # Updating the z-component of the black holes spins
+        # disk_bh_pro_spins_new[prograde_orb_ang_mom_indices]=disk_bh_pro_spins_new[prograde_orb_ang_mom_indices]+(4.4e-3*normalized_Eddington_ratio*normalized_spin_torque_condition*normalized_timestep)
+        disk_bh_pro_spins_new_z[indices_bh_spin_up] = disk_bh_pro_spins_z[indices_bh_spin_up] + spin_iteration * update_weight[indices_bh_spin_up]
+        # Spin down BH with orb ecc > disk_bh_pro_orbs_ecc_crit
+        disk_bh_pro_spins_new_z[indices_bh_spin_down] = disk_bh_pro_spins_z[indices_bh_spin_down] - spin_iteration * update_weight[indices_bh_spin_down]
+
+        # Spin up BH are torqued towards zero (ie alignment with disk, so decrease mag of spin angle)
+        disk_bh_spin_angles_new[indices_bh_spin_up] = disk_bh_pro_spin_angles[indices_bh_spin_up] - spin_torque_iteration * update_weight[indices_bh_spin_up]
+        # Spin down BH with orb ecc > disk_bh_pro_orbs_ecc_crit are torqued toward anti-alignment with disk, incr mag of spin angle.
+        disk_bh_spin_angles_new[indices_bh_spin_down] = disk_bh_pro_spin_angles[
+                                                            indices_bh_spin_down] + spin_torque_iteration * update_weight[indices_bh_spin_down]
+
+    elif flag_bh_accretion_prescription == 'eddington' or flag_bh_accretion_prescription == 'marg': 
+        # Singleton BH with orb_ecc > orb_ecc_crit will spin down bc accrete retrograde
+        indices_bh_spin_down = np.asarray(disk_bh_pro_orbs_ecc > disk_bh_pro_orbs_ecc_crit).nonzero()[0]
+        # Singleton BH with orb ecc < disk_star_pro_orbs_ecc_crit will spin up b/c accrete prograde
+        indices_bh_spin_up = np.asarray(disk_bh_pro_orbs_ecc <= disk_bh_pro_orbs_ecc_crit).nonzero()[0]
+
+        # Updating the z-component of the black holes spins
+        # disk_bh_pro_spins_new[prograde_orb_ang_mom_indices]=disk_bh_pro_spins_new[prograde_orb_ang_mom_indices]+(4.4e-3*normalized_Eddington_ratio*normalized_spin_torque_condition*normalized_timestep)
+        disk_bh_pro_spins_new_z[indices_bh_spin_up] = disk_bh_pro_spins_z[indices_bh_spin_up] + spin_iteration
+        # Spin down BH with orb ecc > disk_bh_pro_orbs_ecc_crit
+        disk_bh_pro_spins_new_z[indices_bh_spin_down] = disk_bh_pro_spins_z[indices_bh_spin_down] - spin_iteration
+
+        # Spin up BH are torqued towards zero (ie alignment with disk, so decrease mag of spin angle)
+        disk_bh_spin_angles_new[indices_bh_spin_up] = disk_bh_pro_spin_angles[indices_bh_spin_up] - spin_torque_iteration
+        # Spin down BH with orb ecc > disk_bh_pro_orbs_ecc_crit are torqued toward anti-alignment with disk, incr mag of spin angle.
+        disk_bh_spin_angles_new[indices_bh_spin_down] = disk_bh_pro_spin_angles[
+                                                            indices_bh_spin_down] + spin_torque_iteration
 
     disk_bh_pro_spins_new = np.sqrt(
         disk_bh_pro_spins_x ** 2. + disk_bh_pro_spins_y ** 2. + disk_bh_pro_spins_new_z ** 2.)
-
-    # Spin up BH are torqued towards zero (ie alignment with disk, so decrease mag of spin angle)
-    disk_bh_spin_angles_new[indices_bh_spin_up] = disk_bh_pro_spin_angles[indices_bh_spin_up] - spin_torque_iteration
-    # Spin down BH with orb ecc > disk_bh_pro_orbs_ecc_crit are torqued toward anti-alignment with disk, incr mag of spin angle.
-    disk_bh_spin_angles_new[indices_bh_spin_down] = disk_bh_pro_spin_angles[
-                                                        indices_bh_spin_down] + spin_torque_iteration
 
     # Housekeeping: Max possible spins. Do not spin above or below these values
     # Max bh spin angle in rads (pi rads = anti-alignment). Do not grow bh spin angle < 0 or > bh_max_spin_angle
@@ -756,7 +929,16 @@ class ProgradeBlackHoleAccretion(TimelineActor):
             blackholes_array.mass,
             sm.disk_bh_eddington_ratio,
             sm.disk_bh_eddington_mass_growth_rate,
-            timestep_length
+            timestep_length,
+            blackholes_array.orb_a,
+            agn_disk.disk_aspect_ratio,
+            agn_disk.temp_func, 
+            agn_disk.disk_density, 
+            agn_disk.disk_sound_speed,
+            sm.disk_alpha_viscosity,
+            agn_disk.smbh_mass,
+            sm.r_g_in_meters,
+            sm.flag_bh_accretion_prescription
         )
 
         blackholes_array.spin, blackholes_array.spin_angle = change_bh_spin(
@@ -766,9 +948,13 @@ class ProgradeBlackHoleAccretion(TimelineActor):
             sm.disk_bh_torque_condition,
             sm.disk_bh_spin_resolution_min,
             timestep_length,
+            blackholes_array.orb_a,
             blackholes_array.orb_ecc,
             sm.disk_bh_pro_orb_ecc_crit,
-            random_generator
+            agn_disk.smbh_mass,
+            random_generator,
+            sm.r_g_in_meters,
+            sm.flag_bh_accretion_prescription
         )
 
         blackholes_array.consistency_check()
