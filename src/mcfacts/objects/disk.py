@@ -189,7 +189,7 @@ class AGNDiskInterp(object):
             return self._charles_model
         else:
             raise RuntimeError(
-                f"{self.__class} not initialized with CharlemAGNe model")
+                f"{self.__class__} not initialized with CharlemAGNe model")
 
     @charles_model.setter
     def charles_model(self, value):
