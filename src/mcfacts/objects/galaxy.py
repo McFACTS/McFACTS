@@ -240,7 +240,7 @@ class Galaxy:
         if self.settings.save_state:
             self.save_state()
 
-    def run(self, simulation_timeline: SimulationTimeline, agn_disk: AGNDisk) -> None:
+    def run(self, simulation_timeline: SimulationTimeline, agn_disk: AGNDisk, timestep_offset: int) -> None:
         """
         run(simulation_timeline: SimulationTimeline):
             Executes a list of actions based on the given SimulationTimeline, updating the state of the galaxy and saving the timeline.
@@ -260,7 +260,7 @@ class Galaxy:
         active_timeline = copy.deepcopy(simulation_timeline)
         self.timeline_history.append(active_timeline)
 
-        for timestep in tqdm(range(active_timeline.timesteps), desc=f"(ID:{self.galaxy_id}) Running {active_timeline.name}", position=0, leave=True, disable=False if self.settings.show_timeline_progress else True):
+        for timestep in tqdm(range(timestep_offset, active_timeline.timesteps + timestep_offset), desc=f"(ID:{self.galaxy_id}) Running {active_timeline.name}", position=0, leave=True, disable=False if self.settings.show_timeline_progress else True):
             timestep_length = active_timeline.timestep_length
             time_passed = timestep * timestep_length
 
