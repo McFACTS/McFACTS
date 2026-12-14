@@ -240,7 +240,7 @@ class Galaxy:
         if self.settings.save_state:
             self.save_state()
 
-    def run(self, simulation_timeline: SimulationTimeline, agn_disk: AGNDisk, timestep_offset: int) -> None:
+    def run(self, simulation_timeline: SimulationTimeline, agn_disk: AGNDisk, timestep_offset = 0) -> None:
         """
         run(simulation_timeline: SimulationTimeline):
             Executes a list of actions based on the given SimulationTimeline, updating the state of the galaxy and saving the timeline.
