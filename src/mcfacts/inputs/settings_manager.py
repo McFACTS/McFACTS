@@ -228,6 +228,13 @@ DEFAULT_SETTINGS: list[SettingsProperty | StaticSettingsProperty] = [
         SettingsProperty("disk_nbh_debugprints", "setup_bh", False, bool), # if True will print information about the number of black holes that it has calculated EVERY TIME IT DOES THIS (ie, on every galaxy). This will act weirdly with the progress bar (it'll print, and then the next "frame" of the progress bar will print, and it just gets very long) but the number CAN vary slightly in my experience with a 1e8 BH (from 341-342) so... I leave the option open to you, if you want to check that it's not varying horrendously between galaxies.
         SettingsProperty("disk_nbh_dar_min_rg", "setup_bh", 12.5, float), # "disk aspect ratio" min rg - As of 06/2026 when the fix was initially written, pAGN would throw errors if I tried to pass a value under around 12.5 to agn_disk.disk_aspect_ratio(). This seems to still happen as of 11/04/2026. Therefore I used np.interp() to interpolate over the disk from dar_min_rg to the outer edge of the disk, giving me the disk aspect ratio across the disk (as needed for calculating the disk volume). 
 
+        # control radius of pericenter check
+        SettingsProperty("pericenter_lim", "pericenter", 6.0, float), # in Rg - if the radius of pericenter is below this in Rg then consider an orbiter eaten
+        SettingsProperty("autocalc_pericenter_lim", "pericenter", False, bool), # if True, automatically calculate the pericenter radius of a BH based on its spin
+    
+        # PostFACTS conversion option
+        SettingsProperty("convert_to_parquet", "postfacts", False, bool), # whether or not to attempt to convert outputs from HDF5 to parquet files using PostFACTS functions. 
+
         # Filing cabinet array names
         StaticSettingsProperty("bh_array_name", "arrays", "blackholes_unsort", str),
         StaticSettingsProperty("bh_inner_disk_array_name", "arrays", "blackholes_inner_disk", str),

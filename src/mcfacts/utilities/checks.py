@@ -9,6 +9,24 @@ from mcfacts.inputs.settings_manager import SettingsManager
 from mcfacts.objects.agn_object_array import FilingCabinet, AGNBinaryBlackHoleArray
 from mcfacts.utilities import unit_conversion
 from mcfacts.utilities.unit_conversion import r_schwarzschild_of_m, r_g_from_units
+# add debugger
+import pdb
+import numpy as np
+
+def perigee_radius(a, e):
+    """calculate perigee radius; ELABORATE ON COMMENT"""
+    return(a*(1-e))
+def full_Rms_in_Rg(spin, isprograde):
+    """https://en.wikipedia.org/wiki/Innermost_stable_circular_orbit"""
+    z1 = 1 + ( (1-(spin**2))**(1/3) )*(  ((1+(spin))**(1/3)) + ((1-spin)**(1/3))  )
+    z2 = np.sqrt( 3*(spin**2) + (z1**2) )
+    if isprograde:
+        factor = (3+z2    +   np.sqrt(  (3-z1)*(3+z1+(2*z2))  ))
+    else:
+        factor = (3+z2    -   np.sqrt(  (3-z1)*(3+z1+(2*z2))  ))
+    return(factor)
+
+
 
 
 def bin_check_params(bin_mass_1, bin_mass_2, bin_orb_a_1, bin_orb_a_2, bin_ecc, bin_id_num):
@@ -98,7 +116,35 @@ def binary_reality_check(sm: SettingsManager, filing_cabinet: FilingCabinet, log
 
     # Check for binaries with hyperbolic eccentricity (ejected from disk)
     bh_binary_id_num_ecc_hyperbolic = blackholes_binary.id_num[blackholes_binary.bin_orb_ecc >= 1.]
+    #self.log(f"{len(bh_binary_id_num_ecc_hyperbolic)} prograde bh have an orb_ecc > 1.0 and will be removed.")           
+    hyperbolic_binary = blackholes_binary.copy()
+    hyperbolic_binary.keep_only(bh_binary_id_num_ecc_hyperbolic)
     blackholes_binary.remove_all(bh_binary_id_num_ecc_hyperbolic)
+    filing_cabinet.create_or_append_array('blackholes_hyperbolic_bin', hyperbolic_binary)
+
+
+    # Check that perigee is greater than limit TO DO: add arg for what that limit is MM
+    if sm.autocalc_pericenter_lim:
+        perigee_check_fails_bin = [blackholes_binary.unique_id[ind] for ind, itm in 
+                          enumerate(blackholes_binary.unique_id) 
+                               if perigee_radius(blackholes_binary.bin_orb_a[ind], blackholes_binary.bin_orb_ecc[ind])
+                                   < full_Rms_in_Rg(blackholes_binary.spin[ind], isprograde = True)] # assumes all binaries are prograde
+    else:
+        perigee_check_fails_bin = [blackholes_binary.unique_id[ind] for ind, itm in 
+                          enumerate(blackholes_binary.unique_id) 
+                               if perigee_radius(blackholes_binary.bin_orb_a[ind], blackholes_binary.bin_orb_ecc[ind]) < sm.pericenter_lim]
+
+
+    if len(perigee_check_fails_bin) > 0:
+        log_func(f"{len(perigee_check_fails_bin)} prograde bh have a perigee radius < {sm.pericenter_lim} Rg and will be eaten by the SMBH!")
+        fell_in_bin = blackholes_pro.copy()
+        fell_in_bin.keep_only(perigee_check_fails_bin)
+        blackholes_binary.remove_all(perigee_check_fails_bin)
+
+        filing_cabinet.create_or_append_array('blackholes_fell_in_bin', fell_in_bin)
+        #pdb.set_trace()
+
+    
 
     log_func(f"Removed {len(bh_binary_id_num_unphysical) + len(bh_binary_id_num_ecc_hyperbolic)} binaries with unphysical parameters.")
 

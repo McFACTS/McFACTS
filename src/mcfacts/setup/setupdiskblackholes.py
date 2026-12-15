@@ -637,13 +637,25 @@ def setup_disk_nbh(
     agn_disk_aspect_ratio_vals = agn_disk.disk_aspect_ratio(agn_disk_r_g_vals)
     
     # get volume ratio between numerically calculated disk volume and spherical volume at DRO
-    disk_vol = np.trapz(
-        y = np.interp(x = np.linspace(0, disk_radius_outer, num_points_diskvol_interp), 
-                  xp = agn_disk_r_g_vals, fp = agn_disk_aspect_ratio_vals
-                 ), x = np.linspace(0, disk_radius_outer, num_points_diskvol_interp)
-    )*2*np.pi*(disk_radius_outer**2)
+    # disk_vol = np.trapz(
+    #     y = np.interp(x = np.linspace(0, disk_radius_outer, num_points_diskvol_interp), 
+    #               xp = agn_disk_r_g_vals, fp = agn_disk_aspect_ratio_vals
+    #              ), x = np.linspace(0, disk_radius_outer, num_points_diskvol_interp)
+    # )*2*np.pi*(disk_radius_outer**2)
+
+    agn_disk_r_g = np.exp(agn_disk._aspect_ratio_loglog.x_train.flatten())
+    agn_disk_h = np.exp(agn_disk._aspect_ratio_loglog.y_train.flatten())
+    in_disk = agn_disk_r_g < disk_radius_outer
+    agn_disk_r_g = agn_disk_r_g[in_disk]
+    agn_disk_h = agn_disk_h[in_disk]
+    agn_disk_dVdr = 4.0 * np.pi * (agn_disk_r_g**2) * agn_disk_h
+    # Trapezoid
+    agn_disk_dV = 0.5 * (agn_disk_dVdr[1:] + agn_disk_dVdr[:-1]) * (agn_disk_r_g[1:] - agn_disk_r_g[:-1])
+    disk_vol = np.sum(agn_disk_dV)
+
     sphere_vol = (4*np.pi*(disk_radius_outer**3))/3
     DtS_volrat_at_DRO = disk_vol/sphere_vol
+    #pdb.set_trace()
     printif(f'Disk to sphere volume ratio at DRO: {DtS_volrat_at_DRO}', debugprints)
     
     # get their product, and voila!!
