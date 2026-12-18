@@ -985,16 +985,24 @@ class FilingCabinet:
                     "bh_retrograde_array_name",
                     "bh_ejected_array_name",
                     "emri_array_name",
+                    # added for pericenter checks
+                    "bh_fell_in_pro_array_name",
+                    "bh_fell_in_retro_array_name",
+                    "bh_hyperbolic_pro_array_name",
+                    "bh_hyperbolic_retro_array_name",                    
                 ]:
                     match_class = AGNBlackHoleArray
                 elif match in [
                     "bbh_array_name",
                     "bbh_gw_array_name",
                     "bbh_inter_array_name",
+                    "bbh_fell_in_bin_array_name", 
+                    "bbh_hyperbolic_bin_array_name",
                 ]:
                     match_class = AGNBinaryBlackHoleArray
                 elif match in [
                     "bbh_merged_array_name",
+
                 ]:
                     match_class = AGNMergedBlackHoleArray
                 elif match in [

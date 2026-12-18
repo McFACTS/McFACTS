@@ -313,7 +313,10 @@ def main(settings: SettingsManager):
         
         if [settings.cabinet_snapshot, settings.hdf5_snapshot_compression, settings.settings_snapshot] == ['hdf5', 'none', 'txt']:
             print(f"Converting output files to PostFACTS-compatible parquet format.")
-            print(f"Files will be saved to {settings.output_dir[:-1]}_HDF5_PQed")
+            if settings.output_dir[-1] == '/':
+                print(f"Files will be saved to {settings.output_dir[:-1]}_HDF5_PQed")
+            else:
+                print(f"Files will be saved to {settings.output_dir}_HDF5_PQed")
             pq.convert_HDF5_to_parquet(settings.output_dir)
         else:
             print(f"Cannot convert outputs to parquet -- [settings.cabinet_snapshot, settings.hdf5_snapshot_compression, settings.settings_snapshot] must equal ['hdf5', None, 'txt']; instead equal {[settings.cabinet_snapshot, settings.hdf5_snapshot_compression, settings.settings_snapshot]}")

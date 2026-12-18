@@ -22,6 +22,8 @@ from mcfacts.vis import data
 from mcfacts.vis import styles
 from mcfacts.vis import plotting
 
+import pdb
+
 
 #### METHODS
 def make_gen_masks(gen_obj1, gen_obj2):
@@ -1015,7 +1017,9 @@ def strain_vs_freq(settings, figsize, save_dir, merger_masks, lvk, emri):
                     color='tab:orange',
                     zorder=0)
 
-    lisa_axs.scatter(emri.gw_freq, emri.gw_char_strain,
+    # adding catch for if there are no emris
+    if emri != None:
+        lisa_axs.scatter(emri.gw_freq, emri.gw_char_strain,
                s=0.4 * styles.markersize_gen1,
                alpha=styles.markeralpha_gen1
                )
@@ -1124,6 +1128,63 @@ def strain_vs_freq(settings, figsize, save_dir, merger_masks, lvk, emri):
     plt.savefig(os.path.join(save_dir, 'gw_strain.png'), format='png')
     plt.close()
 
+# added for CO final project
+
+def retro_fell_in_orb_a_vs_ecc(settings, figsize, save_dir, orb_a, orb_ecc):
+    #merger_g1_mask, merger_g2_mask, merger_gX_mask = merger_masks
+
+    fig = plt.figure(figsize=plotting.set_size(figsize))
+    ax = fig.add_subplot(111)
+
+    ax.scatter(orb_a, orb_ecc,
+                s=styles.markersize_gen1,
+                marker=styles.marker_gen1,
+                edgecolor=styles.color_gen1,
+                facecolor='none',
+                alpha=styles.markeralpha_gen1,
+                )
+    # AS OF 12 16 2026 all retro SHOULD be gen 1.
+    # # plot the 2g+ mergers
+    # ax.scatter(gen2_orb_a, gen2_orb_ecc,
+    #             s=styles.markersize_gen2,
+    #             marker=styles.marker_gen2,
+    #             edgecolor=styles.color_gen2,
+    #             facecolor='none',
+    #             alpha=styles.markeralpha_gen2,
+    #             label='2g-1g or 2g-2g'
+    #             )
+
+    # # plot the 3g+ mergers
+    # ax.scatter(genX_orb_a, genX_orb_ecc,
+    #             s=styles.markersize_genX,
+    #             marker=styles.marker_genX,
+    #             edgecolor=styles.color_genX,
+    #             facecolor='none',
+    #             alpha=styles.markeralpha_genX,
+    #             label=r'$\geq$3g-Ng'
+    #             )
+
+    ax.set(
+        xlabel=r'Semi-major axis [$R_g$]',
+        ylabel=r'eccentricity',
+        xscale="log",
+        axisbelow=True,
+    )
+
+    plt.grid(True, color='gray', ls='dashed')
+
+    if figsize == 'apj_col':
+        ax.legend(fontsize=6)
+    elif figsize == 'apj_page':
+        ax.legend()
+
+    if not os.path.exists(save_dir):
+        os.makedirs(save_dir)
+
+    #pdb.set_trace()
+    plt.savefig(os.path.join(save_dir, 'retro_fell_in_binorba_vs_binorbecc.png'), format='png', dpi=300)
+    plt.close()
+
 
 def main(settings: SettingsManager):
     """
@@ -1141,13 +1202,17 @@ def main(settings: SettingsManager):
 
     mergers = population_cabinet.agn_objects["blackholes_merged"]
     lvk = population_cabinet.agn_objects["blackholes_lvk"]
-    emri = population_cabinet.agn_objects["blackholes_emri"]
+    # adding try: except because sometimes there are no emris, and if that's the case then this will break.
+    try:
+        emri = population_cabinet.agn_objects["blackholes_emri"]
+    except Exception:
+        emri = None
 
     mass_1 = mergers.mass
     mass_2 = mergers.mass_2
     chi_eff = mergers.chi_eff
     mass_final = mergers.mass_final
-    orb_a = mergers.orb_a
+    orb_a = mergers.orb_a # MM: for merged objects shouldn't this be bin_orb_a? I think it should be but for consistency with past fiducial plots I'm leaving it alone as orb_a for now.
     chi_p = mergers.chi_p
     time_merged = mergers.time_merged
     v_kick = mergers.v_kick
@@ -1173,6 +1238,19 @@ def main(settings: SettingsManager):
     kick_velocity_vs_radius(settings, figsize, plots_dir, merger_masks, orb_a, v_kick)
     kick_velocity_vs_chi_eff(settings, figsize, plots_dir, merger_masks, chi_eff, v_kick)
     kick_velocity_vs_mass(settings, figsize, plots_dir, merger_masks, mass_final, v_kick)
+
+    # MM adding retrograde fell in plot for testing for CO final
+    try: 
+        retro = population_cabinet.agn_objects["blackholes_fell_in_retro"]
+        retro_orb_a = retro.orb_a
+        retro_orb_ecc = retro.orb_ecc
+        #retrograde SHOULD!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! all be gen1
+        retro_fell_in_orb_a_vs_ecc(settings, figsize, plots_dir, retro_orb_a, retro_orb_ecc )
+    except Exception:
+        pdb.set_trace()
+        #print("No retrograde objects fell in.")
+        retro = None
+
 
 
 if __name__ == "__main__":

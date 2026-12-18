@@ -251,6 +251,14 @@ DEFAULT_SETTINGS: list[SettingsProperty | StaticSettingsProperty] = [
         StaticSettingsProperty("star_array_name", "arrays", "stars_unsort", str),
         StaticSettingsProperty("bh_ejected_array_name", "arrays", "blackholes_ejected", str),
         StaticSettingsProperty("bbh_inter_array_name", "arrays", "blackholes_binary_inter", str),
+        # Filing cabinet array names new / relevant to pericenter/hyperbolic checks
+        StaticSettingsProperty("bh_fell_in_pro_array_name", "arrays", "blackholes_fell_in_pro", str),
+        StaticSettingsProperty("bbh_fell_in_bin_array_name", "arrays", "blackholes_fell_in_bin", str),
+        StaticSettingsProperty("bh_fell_in_retro_array_name", "arrays", "blackholes_fell_in_retro", str),
+        StaticSettingsProperty("bh_hyperbolic_pro_array_name", "arrays", "blackholes_hyperbolic_pro", str),
+        StaticSettingsProperty("bbh_hyperbolic_bin_array_name", "arrays", "blackholes_hyperbolic_bin", str),
+        StaticSettingsProperty("bh_hyperbolic_retro_array_name", "arrays", "blackholes_hyperbolic_retro", str),
+    
     ]
 
 

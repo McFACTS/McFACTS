@@ -10,10 +10,13 @@ import pdb
 import numpy as np
 
 def perigee_radius(a, e):
-    """calculate perigee radius; ELABORATE ON COMMENT"""
+    """calculate perigee radius according to orbital semi-major axis (a) and eccentrity (e)."""
     return(a*(1-e))
 def full_Rms_in_Rg(spin, isprograde):
-    """https://en.wikipedia.org/wiki/Innermost_stable_circular_orbit"""
+    """From https://en.wikipedia.org/wiki/Innermost_stable_circular_orbit:
+    Calculate the exact R_ISCO (or R_ms as they call it -- minimum stable? ) for a spinning black hole. 
+    Since right now the central SMBH doesn't have any spin, we don't actually need to worry about this.
+    """
     z1 = 1 + ( (1-(spin**2))**(1/3) )*(  ((1+(spin))**(1/3)) + ((1-spin)**(1/3))  )
     z2 = np.sqrt( 3*(spin**2) + (z1**2) )
     if isprograde:
