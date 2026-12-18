@@ -202,9 +202,6 @@ def main(settings: SettingsManager):
     agn_disk = AGNDisk(settings)
     population_cabinet = FilingCabinet()
 
-    # print the settings bc im so tired
-    print(settings.autocalc_pericenter_lim)
-
     # Initialize progress bar
     pbar = tqdm(total=settings.galaxy_num, position=0, leave=True)
 
@@ -247,13 +244,13 @@ def main(settings: SettingsManager):
             "blackholes_lvk": [settings.bbh_gw_array_name],
             "blackholes_ejected": [settings.bh_ejected_array_name],
             "blackholes_emri": [settings.bh_inner_disk_array_name, settings.bh_inner_gw_array_name, settings.emri_array_name],
-            # edited for MM final project
-            "blackholes_fell_in_pro":['blackholes_fell_in_pro'],
-            "blackholes_fell_in_bin":['blackholes_fell_in_bin'],
-            "blackholes_fell_in_retro":['blackholes_fell_in_retro'],
-            "blackholes_hyperbolic_pro":['blackholes_hyperbolic_pro'],
-            "blackholes_hyperbolic_bin":['blackholes_hyperbolic_bin'],
-            "blackholes_hyperbolic_retro":['blackholes_hyperbolic_retro'],
+            # edited for MM final project. 
+            "blackholes_fell_in_pro":[settings.bh_fell_in_pro_array_name],
+            "blackholes_fell_in_bin":[settings.bbh_fell_in_bin_array_name],
+            "blackholes_fell_in_retro":[settings.bh_fell_in_retro_array_name],
+            "blackholes_hyperbolic_pro":[settings.bh_hyperbolic_pro_array_name],
+            "blackholes_hyperbolic_bin":[settings.bbh_hyperbolic_bin_array_name],
+            "blackholes_hyperbolic_retro":[settings.bh_hyperbolic_retro_array_name],
         }
 
         for key, value in population_arrays.items():
@@ -305,12 +302,9 @@ def main(settings: SettingsManager):
             f"{cabinet_snapshot_handler}"
         )
     toc = time.perf_counter()
-    # just for MM final project - confirm settings in re pericenter. 
-    print(f"Pericenter settings: autocalc = {settings.autocalc_pericenter_lim}, hard limit if autocalc is False = {settings.pericenter_lim}")
     # IF settings allow, convert output from HDF5 to PostFACTS-interfaceable parquet tables. 
     if settings.convert_to_parquet:
         # check that cabinet / settings are being saved in such a way that PostFACTS can read them.
-        
         if [settings.cabinet_snapshot, settings.hdf5_snapshot_compression, settings.settings_snapshot] == ['hdf5', 'none', 'txt']:
             print(f"Converting output files to PostFACTS-compatible parquet format.")
             if settings.output_dir[-1] == '/':

@@ -1143,27 +1143,8 @@ def retro_fell_in_orb_a_vs_ecc(settings, figsize, save_dir, orb_a, orb_ecc):
                 facecolor='none',
                 alpha=styles.markeralpha_gen1,
                 )
-    # AS OF 12 16 2026 all retro SHOULD be gen 1.
-    # # plot the 2g+ mergers
-    # ax.scatter(gen2_orb_a, gen2_orb_ecc,
-    #             s=styles.markersize_gen2,
-    #             marker=styles.marker_gen2,
-    #             edgecolor=styles.color_gen2,
-    #             facecolor='none',
-    #             alpha=styles.markeralpha_gen2,
-    #             label='2g-1g or 2g-2g'
-    #             )
-
-    # # plot the 3g+ mergers
-    # ax.scatter(genX_orb_a, genX_orb_ecc,
-    #             s=styles.markersize_genX,
-    #             marker=styles.marker_genX,
-    #             edgecolor=styles.color_genX,
-    #             facecolor='none',
-    #             alpha=styles.markeralpha_genX,
-    #             label=r'$\geq$3g-Ng'
-    #             )
-
+    # AS OF 12 16 2026 all retro SHOULD be gen 1. so I'm not going to worry about running this on higher generation objects.
+    # set up the labels and scales.
     ax.set(
         xlabel=r'Semi-major axis [$R_g$]',
         ylabel=r'eccentricity',
@@ -1181,7 +1162,7 @@ def retro_fell_in_orb_a_vs_ecc(settings, figsize, save_dir, orb_a, orb_ecc):
     if not os.path.exists(save_dir):
         os.makedirs(save_dir)
 
-    #pdb.set_trace()
+    #save figure
     plt.savefig(os.path.join(save_dir, 'retro_fell_in_binorba_vs_binorbecc.png'), format='png', dpi=300)
     plt.close()
 

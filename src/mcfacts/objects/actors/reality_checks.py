@@ -9,9 +9,12 @@ from mcfacts.utilities.checks import binary_reality_check
 import pdb
 import numpy as np
 
+# function for calculating the perigee radius.
 def perigee_radius(a, e):
     """calculate perigee radius according to orbital semi-major axis (a) and eccentrity (e)."""
     return(a*(1-e))
+# function for calculating the full actual R_ISCO for a spinning black hole.
+# HOWEVER - I then realized that I don't want to mess with the spin of the central SMBH, because to be safe I don't want to mess with the spin -- but it's here, so if you want to use this function and calculate manually what the Rms would be and then plug that in for the manually set perigee radius limit, go ahead.
 def full_Rms_in_Rg(spin, isprograde):
     """From https://en.wikipedia.org/wiki/Innermost_stable_circular_orbit:
     Calculate the exact R_ISCO (or R_ms as they call it -- minimum stable? ) for a spinning black hole. 
@@ -47,16 +50,8 @@ class SingleBlackHoleRealityCheck(TimelineActor):
                 filing_cabinet.create_or_append_array('blackholes_hyperbolic_pro', hyperbolic_pro)
                 
 
-            # MM note: interesting that we don't add those to the ejected list. they just vanish. hmmmmmmm.
-            # Check that perigee is greater than limit TO DO: add arg for what that limit is MM
-            if sm.autocalc_pericenter_lim:
-                raise TypeError("help you werent supposed to run this code.")
-                perigee_check_fails_pro = [blackholes_pro.unique_id[ind] for ind, itm in 
-                                  enumerate(blackholes_pro.unique_id) 
-                                       if perigee_radius(blackholes_pro.orb_a[ind], blackholes_pro.orb_ecc[ind])
-                                           < full_Rms_in_Rg(blackholes_pro.spin[ind], isprograde = True)]
-            else:
-                perigee_check_fails_pro = [blackholes_pro.unique_id[ind] for ind, itm in 
+            # Check that the perigee radius is larger than the R_isco.
+            perigee_check_fails_pro = [blackholes_pro.unique_id[ind] for ind, itm in 
                                   enumerate(blackholes_pro.unique_id) 
                                        if perigee_radius(blackholes_pro.orb_a[ind], blackholes_pro.orb_ecc[ind]) < sm.pericenter_lim]
 
@@ -96,13 +91,7 @@ class SingleBlackHoleRealityCheck(TimelineActor):
                 filing_cabinet.create_or_append_array('blackholes_hyperbolic_retro', hyperbolic_retro)
 
             # Check that perigee is greater than limit TO DO: add arg for what that limit is MM
-            if sm.autocalc_pericenter_lim:
-                perigee_check_fails_retro = [blackholes_retro.unique_id[ind] for ind, itm in 
-                                  enumerate(blackholes_retro.unique_id) 
-                                       if perigee_radius(blackholes_retro.orb_a[ind], blackholes_retro.orb_ecc[ind])
-                                           < full_Rms_in_Rg(blackholes_retro.spin[ind], isprograde= False)]
-            else:
-                perigee_check_fails_retro = [blackholes_retro.unique_id[ind] for ind, itm in 
+            perigee_check_fails_retro = [blackholes_retro.unique_id[ind] for ind, itm in 
                                   enumerate(blackholes_retro.unique_id) 
                                        if perigee_radius(blackholes_retro.orb_a[ind], blackholes_retro.orb_ecc[ind]) < sm.pericenter_lim]
 

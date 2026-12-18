@@ -13,11 +13,17 @@ from mcfacts.utilities.unit_conversion import r_schwarzschild_of_m, r_g_from_uni
 import pdb
 import numpy as np
 
+# function for calculating the perigee radius.
 def perigee_radius(a, e):
-    """calculate perigee radius; ELABORATE ON COMMENT"""
+    """calculate perigee radius according to orbital semi-major axis (a) and eccentrity (e)."""
     return(a*(1-e))
+# function for calculating the full actual R_ISCO for a spinning black hole.
+# HOWEVER - I then realized that I don't want to mess with the spin of the central SMBH, because to be safe I don't want to mess with the spin -- but it's here, so if you want to use this function and calculate manually what the Rms would be and then plug that in for the manually set perigee radius limit, go ahead.
 def full_Rms_in_Rg(spin, isprograde):
-    """https://en.wikipedia.org/wiki/Innermost_stable_circular_orbit"""
+    """From https://en.wikipedia.org/wiki/Innermost_stable_circular_orbit:
+    Calculate the exact R_ISCO (or R_ms as they call it -- minimum stable? ) for a spinning black hole. 
+    Since right now the central SMBH doesn't have any spin, we don't actually need to worry about this.
+    """
     z1 = 1 + ( (1-(spin**2))**(1/3) )*(  ((1+(spin))**(1/3)) + ((1-spin)**(1/3))  )
     z2 = np.sqrt( 3*(spin**2) + (z1**2) )
     if isprograde:
@@ -25,6 +31,7 @@ def full_Rms_in_Rg(spin, isprograde):
     else:
         factor = (3+z2    -   np.sqrt(  (3-z1)*(3+z1+(2*z2))  ))
     return(factor)
+
 
 
 
@@ -123,14 +130,8 @@ def binary_reality_check(sm: SettingsManager, filing_cabinet: FilingCabinet, log
     filing_cabinet.create_or_append_array('blackholes_hyperbolic_bin', hyperbolic_binary)
 
 
-    # Check that perigee is greater than limit TO DO: add arg for what that limit is MM
-    if sm.autocalc_pericenter_lim:
-        perigee_check_fails_bin = [blackholes_binary.unique_id[ind] for ind, itm in 
-                          enumerate(blackholes_binary.unique_id) 
-                               if perigee_radius(blackholes_binary.bin_orb_a[ind], blackholes_binary.bin_orb_ecc[ind])
-                                   < full_Rms_in_Rg(blackholes_binary.spin[ind], isprograde = True)] # assumes all binaries are prograde
-    else:
-        perigee_check_fails_bin = [blackholes_binary.unique_id[ind] for ind, itm in 
+    # Check that perigee is greater than limit
+    perigee_check_fails_bin = [blackholes_binary.unique_id[ind] for ind, itm in 
                           enumerate(blackholes_binary.unique_id) 
                                if perigee_radius(blackholes_binary.bin_orb_a[ind], blackholes_binary.bin_orb_ecc[ind]) < sm.pericenter_lim]
 

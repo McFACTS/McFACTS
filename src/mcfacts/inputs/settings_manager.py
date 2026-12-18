@@ -230,7 +230,6 @@ DEFAULT_SETTINGS: list[SettingsProperty | StaticSettingsProperty] = [
 
         # control radius of pericenter check
         SettingsProperty("pericenter_lim", "pericenter", 6.0, float), # in Rg - if the radius of pericenter is below this in Rg then consider an orbiter eaten
-        SettingsProperty("autocalc_pericenter_lim", "pericenter", False, bool), # if True, automatically calculate the pericenter radius of a BH based on its spin
     
         # PostFACTS conversion option
         SettingsProperty("convert_to_parquet", "postfacts", False, bool), # whether or not to attempt to convert outputs from HDF5 to parquet files using PostFACTS functions. 

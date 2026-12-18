@@ -985,7 +985,7 @@ class FilingCabinet:
                     "bh_retrograde_array_name",
                     "bh_ejected_array_name",
                     "emri_array_name",
-                    # added for pericenter checks
+                    # added for pericenter checks. Note that the binary tables have to be put under the AGNBinaryBlackHoleArray group.
                     "bh_fell_in_pro_array_name",
                     "bh_fell_in_retro_array_name",
                     "bh_hyperbolic_pro_array_name",
